@@ -1,6 +1,8 @@
 # Padrões de detecção de segredos (SEC-01)
 
-Use estes padrões como **ponto de partida**. Todo match exige confirmação contextual: placeholders como `"<seu-token>"`, `"xxx"`, `"changeme"` e valores vazios não são violação, mas valem uma 🔵 se estiverem em código de produção.
+> Este arquivo existe, idêntico, em `databricks-audit-rules/references/` e `databricks-security-secrets/references/`. Ao alterar um, altere o outro.
+
+Use estes padrões como **ponto de partida**. Todo match exige confirmação contextual: placeholders como `"<seu-token>"`, `"xxx"`, `"changeme"` e valores vazios não são violação, mas, em código de produção, valem uma observação de baixa severidade (🔵 Sugestão na `databricks-audit-rules`, 🟡 Higiene na `databricks-security-secrets`).
 
 ## Atribuições suspeitas (qualquer linguagem)
 
@@ -22,6 +24,8 @@ Nome de variável/chave sugestivo **com valor literal** (string não vazia, que 
 | Azure SAS token | `(?i)[?&]sig=[A-Za-z0-9%+/=]{20,}` |
 | GitHub token | `gh[pousr]_[A-Za-z0-9]{36,}` |
 | Slack token | `xox[baprs]-[A-Za-z0-9-]{10,}` |
+| OpenAI API key | `sk-(proj-)?[A-Za-z0-9_-]{20,}` |
+| Bearer literal | `Bearer\s+[A-Za-z0-9._-]{20,}` dentro de string (não a palavra "Bearer" sozinha) |
 | Chave privada | `-----BEGIN (RSA \|EC \|OPENSSH \|)PRIVATE KEY-----` |
 | JWT | `eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}` |
 

@@ -1,6 +1,17 @@
 ---
 name: "databricks-unity-gateway-admin"
-description: "Guia o admin Databricks na liberação do Unity Gateway para agentes de código: previews, grants, provider services (BYOK e assinaturas), Agent configuration, budgets, políticas, provisionamento, auditoria e LGPD."
+description: >-
+  Guia o admin Databricks (workspace, conta ou metastore) na liberação e
+  governança do Unity Gateway para agentes de código: previews, grupos e
+  entitlements, grants EXECUTE em model e MCP services, provider services (BYOK
+  e assinaturas), Agent configuration, budgets, rate limits, políticas, enforce,
+  auditoria em system.ai_gateway.usage, LGPD, provisionamento e separação entre
+  públicos. Use quando o usuário for admin e quiser liberar, restringir ou
+  auditar o uso de agentes no gateway — por exemplo "libere o Claude Code para
+  o time", "dê acesso ao system.ai.dbsql", "crie um budget por usuário", "quem
+  está usando o gateway?". Use when enabling, governing or auditing Databricks
+  Unity Gateway for coding agents. A configuração na máquina do desenvolvedor
+  fica na skill databricks-unity-gateway.
 ---
 
 # databricks-unity-gateway-admin
@@ -121,11 +132,7 @@ Passos:
 5. Aplique rate limits e políticas no nível do serviço.
 6. Informe aos devs o nome de três partes para usar em `--provider`.
 
-**Decisão sobre o modo assinatura Claude.** Recomende ao usuário:
-- Prefira liberar só com planos **Team/Enterprise** contratados pela empresa, porque aí vale o contrato comercial.
-- Com Pro/Max pessoal há zona cinzenta: os termos da Anthropic (fev/2026) proíbem terceiros de rotear requisições com credenciais Free/Pro/Max, e não há aval público da Anthropic a esse arranjo.
-- Com assinatura pessoal, os dados seguem as regras de retenção e uso de plano de consumidor, o que conflita com dado sensível (seção 9).
-- O OpenCode não suporta `--provider` (issue #608).
+**Decisão sobre o modo assinatura Claude.** Recomende liberar só com planos **Team/Enterprise** contratados pela empresa, onde vale o contrato comercial. Com Pro/Max pessoal há zona cinzenta perante os termos da Anthropic (regra completa na skill **coding-agent-setup**, seção 2), e os dados seguem as regras de plano de consumidor, o que conflita com dado sensível (seção 9). O OpenCode não suporta `--provider` (issue #608).
 
 ---
 

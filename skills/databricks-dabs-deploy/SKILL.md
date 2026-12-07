@@ -26,7 +26,7 @@ Esta skill atua como **Engenheiro de Infraestrutura como Código e CI/CD no Data
 > - `bundle deploy`, `bundle run` e `bundle destroy` em **dev** só podem ser executados após **confirmação explícita** do usuário na conversa.
 > - Em **staging/prod**, **nunca** execute `bundle deploy`, `bundle run` ou `bundle destroy`. Entregue os comandos e a configuração da esteira de CI/CD.
 >
-> Para reforçar isso no harness, veja a seção 6.
+> Para reforçar isso no harness, veja a seção 5.
 
 ---
 
@@ -43,6 +43,7 @@ Esta skill atua como **Engenheiro de Infraestrutura como Código e CI/CD no Data
 **Divisão com outras skills:**
 - **`databricks-audit-rules`**: qualidade, memória e governança *do código* executado pelos jobs.
 - **`databricks-security-secrets`**: criação de secret scopes, ACLs, rotação e remediação de credenciais.
+- **`databricks-notebook-refactor`**: modularização de notebooks em `src/` durante o desenvolvimento, antes do empacotamento.
 - **Esta skill**: a declaração dos recursos, os ambientes, a identidade de execução e o fluxo de deploy.
 
 ---
@@ -73,7 +74,7 @@ Esta skill atua como **Engenheiro de Infraestrutura como Código e CI/CD no Data
    - **Serverless:** em `environments[].spec.dependencies`, com versões pinadas, ou apontando para o wheel do projeto.
    - **Cluster clássico:** em `libraries` da task (`pypi` com versão, ou `whl`).
    - `%pip install` solto em notebooks de produção deve ser migrado para o bundle. Um `%pip install -r requirements.txt` pinado é tolerado, mas o bundle é preferível. Mesmo critério da regra CICD-02 da `databricks-audit-rules`.
-   - Para código empacotado, use `artifacts` com build do wheel (exemplo na seção 3).
+   - Para código empacotado, use `artifacts` com build do wheel (exemplo em `references/templates.md`).
 
 ### Passo 2: Variáveis e targets
 
@@ -152,7 +153,7 @@ Para cada job em `resources.jobs`:
    databricks bundle deploy -t dev
    databricks bundle run -t dev medallion_etl_job
    ```
-2. **Staging e produção:** apenas via esteira de CI/CD, após a aprovação do Pull Request (exemplo na seção 4).
+2. **Staging e produção:** apenas via esteira de CI/CD, após a aprovação do Pull Request (exemplo em `references/templates.md`).
 
 ### Passo 6.1: Deploy a partir do workspace (UI e notebook)
 
@@ -162,7 +163,7 @@ O deploy pelo workspace serve para **desenvolvimento e homologação** quando o 
 |---|---|---|
 | **UI: bundles no workspace** | Usuário logado | `dev` pessoal, iteração rápida |
 | **Notebook com o CLI** | Service principal (OAuth M2M) | `dev`/`staging` compartilhados, sem esteira |
-| **CI/CD** (seção 4) | Service principal (de preferência via OIDC) | `staging` e **`prod`** |
+| **CI/CD** (seção 3) | Service principal (de preferência via OIDC) | `staging` e **`prod`** |
 
 #### Opção A: Pela interface (bundles no workspace)
 
@@ -190,260 +191,29 @@ Pré-requisitos:
 - Secret Scope `cicd-<target>` com `sp-client-id` e `sp-client-secret`, e `READ` concedido apenas ao grupo de operadores.
 - O SP de deploy tem permissão no workspace e nos catálogos de destino. Se o target tiver `run_as` com **outro** SP, o SP de deploy precisa da permissão *Service Principal User* sobre ele.
 
-```python
-# Databricks notebook source
-# =============================================================
-# Finalidade : Operador de deploy de DABs (dev/staging). NUNCA prod.
-# Identidade : Service principal via OAuth M2M (scope cicd-<target>)
-# =============================================================
-
-# COMMAND ----------
-
-# MAGIC %sh
-# MAGIC # Instala o Databricks CLI (fixe a versão conforme a política do time)
-# MAGIC curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
-# MAGIC databricks --version
-
-# COMMAND ----------
-
-import os
-import subprocess
-
-dbutils.widgets.dropdown("target", "dev", ["dev", "staging"])
-dbutils.widgets.dropdown("acao", "validate", ["validate", "deploy", "run"])
-target = dbutils.widgets.get("target")
-acao = dbutils.widgets.get("acao")
-
-# Trava de segurança: produção só via CI/CD
-if target not in {"dev", "staging"}:
-    raise ValueError(f"Target '{target}' não permitido neste notebook. Prod é exclusivo da esteira de CI/CD.")
-
-# Raiz do bundle: este notebook fica em <raiz>/notebooks/ dentro da Git folder
-ctx = dbutils.notebook.entry_point.getDbutils().notebook().getContext()
-notebook_dir = os.path.dirname(ctx.notebookPath().get())
-bundle_root = f"/Workspace{os.path.dirname(notebook_dir)}"   # ajuste se o notebook estiver em outro nível
-assert os.path.exists(f"{bundle_root}/databricks.yml"), f"databricks.yml não encontrado em {bundle_root}"
-
-# Autenticação OAuth M2M do service principal (sem PAT, sem token do contexto)
-scope = f"cicd-{target}"
-env = {
-    **os.environ,
-    "DATABRICKS_HOST": f"https://{spark.conf.get('spark.databricks.workspaceUrl')}",
-    "DATABRICKS_AUTH_TYPE": "oauth-m2m",
-    "DATABRICKS_CLIENT_ID": dbutils.secrets.get(scope, "sp-client-id"),
-    "DATABRICKS_CLIENT_SECRET": dbutils.secrets.get(scope, "sp-client-secret"),
-}
-env.pop("DATABRICKS_TOKEN", None)   # evita conflito de métodos de autenticação
-
-def bundle(*args: str) -> str:
-    """Executa `databricks bundle ...` na raiz do bundle. Não imprime o env, que contém segredos."""
-    cmd = ["databricks", "bundle", *args, "-t", target]
-    r = subprocess.run(cmd, cwd=bundle_root, env=env, capture_output=True, text=True)
-    print(f"$ {' '.join(cmd)}  (exit {r.returncode})\n{r.stdout}\n{r.stderr}")
-    if r.returncode != 0:
-        raise RuntimeError(f"Falha em: {' '.join(cmd)}")
-    return r.stdout
-
-# COMMAND ----------
-
-# Validate sempre roda primeiro; deploy e run dependem dele
-bundle("validate")
-
-if acao in {"deploy", "run"}:
-    bundle("deploy")
-
-if acao == "run":
-    bundle("run", "medallion_etl_job")
-```
+O notebook completo, com trava contra prod, autenticação OAuth M2M e `validate` antes de `deploy`/`run`, está em [`references/notebook-operador-deploy.md`](references/notebook-operador-deploy.md).
 
 Observações:
 - Com `mode: development`, a identidade do deploy é o SP. Portanto `${workspace.current_user.short_name}` resolve para o SP, e o schema "pessoal" fica compartilhado. Para sandbox **pessoal**, use a Opção A.
 - O código implantado é o da **branch em checkout na Git folder**. Faça *pull* antes de executar.
 - Não transforme este notebook em job agendado de deploy automático. Isso é papel da esteira.
 
-### Passo 7: Gerar o relatório (formato da seção 7)
+### Passo 7: Gerar o relatório (formato da seção 6)
 
 ---
 
-## 3. Template de referência
+## 3. Templates e CI/CD de referência
 
-### `databricks.yml`
+Os templates completos estão em [`references/templates.md`](references/templates.md):
+- **`databricks.yml`** com `artifacts` (wheel), `variables` e os targets `dev` (`mode: development`, schema por usuário), `staging` (`run_as`, gatilhos pausados) e `prod` (`run_as`, `git.branch: main`, `permissions` por grupo);
+- **`resources/<job>.job.yml`** com tags obrigatórias, `schedule`, notificação `on_failure`, task serverless com parâmetros `${var.*}` e `environments` com dependências pinadas;
+- **GitHub Actions com OIDC**: validate e testes no PR, deploy de staging no merge e deploy de prod com aprovação manual via environment.
 
-```yaml
-bundle:
-  name: medallion_vendas
-
-include:
-  - resources/*.yml
-
-# Opcional: empacota src/ como wheel (requer pyproject.toml)
-artifacts:
-  default:
-    type: whl
-    path: .
-    build: uv build --wheel
-
-variables:
-  catalog:
-    description: Catálogo do Unity Catalog do ambiente
-  schema:
-    description: Schema de destino das tabelas
-    default: vendas
-  notification_email:
-    description: Destino dos alertas de falha
-    default: dados-alertas@empresa.com
-
-targets:
-  dev:
-    default: true
-    mode: development
-    workspace:
-      host: https://<workspace-dev>.cloud.databricks.com
-    variables:
-      catalog: corp_dev
-      schema: dev_${workspace.current_user.short_name}
-
-  staging:
-    mode: production
-    workspace:
-      host: https://<workspace-staging>.cloud.databricks.com
-    presets:
-      trigger_pause_status: PAUSED
-    variables:
-      catalog: corp_staging
-    run_as:
-      service_principal_name: "<application-id-sp-staging>"
-
-  prod:
-    mode: production
-    workspace:
-      host: https://<workspace-prod>.cloud.databricks.com
-    git:
-      branch: main
-    variables:
-      catalog: corp_prod
-    run_as:
-      service_principal_name: "<application-id-sp-prod>"
-    permissions:
-      - level: CAN_MANAGE
-        group_name: data_engineering_admins
-      - level: CAN_VIEW
-        group_name: data_analysts
-```
-
-### `resources/medallion_etl.job.yml`
-
-```yaml
-resources:
-  jobs:
-    medallion_etl_job:
-      name: Pipeline Medallion Vendas
-
-      tags:
-        environment: ${bundle.target}
-        project: medallion_vendas
-        team: data_engineering
-        criticality: tier_1
-
-      schedule:
-        quartz_cron_expression: "0 0 4 * * ?"
-        timezone_id: America/Sao_Paulo
-        pause_status: UNPAUSED        # dev: pausado pelo mode; staging: pausado pelo preset
-
-      email_notifications:
-        on_failure:
-          - ${var.notification_email}
-
-      tasks:
-        - task_key: run_etl
-          environment_key: serverless_env
-          spark_python_task:
-            python_file: ../src/main.py
-            parameters:
-              - --catalog
-              - ${var.catalog}
-              - --schema
-              - ${var.schema}
-
-      environments:
-        - environment_key: serverless_env
-          spec:
-            environment_version: "2"   # em versões antigas do CLI/API o campo era `client`
-            dependencies:
-              - ../dist/*.whl          # wheel gerado em `artifacts`; ou pacotes pinados, ex.: requests==2.32.3
-```
+Sem OIDC, use OAuth M2M, com `DATABRICKS_CLIENT_SECRET` como *secret* do environment. Nunca use PAT pessoal. No Azure DevOps e no GitLab, a estrutura é a mesma.
 
 ---
 
-## 4. CI/CD de referência (GitHub Actions + OIDC)
-
-Pré-requisitos:
-- service principals de staging e prod com **federation policy** para o repositório e o environment do GitHub. Sem client secret.
-- **Environments** `staging` e `prod` no GitHub, com *required reviewers* em `prod`.
-- Variáveis `DATABRICKS_HOST` e `DATABRICKS_CLIENT_ID` definidas em cada environment.
-
-```yaml
-# .github/workflows/bundle.yml
-name: databricks-bundle
-
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-
-permissions:
-  id-token: write      # necessário para o OIDC
-  contents: read
-
-jobs:
-  validate:
-    runs-on: ubuntu-latest
-    environment: staging
-    env:
-      DATABRICKS_AUTH_TYPE: github-oidc
-      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: databricks/setup-cli@main        # fixe uma tag ou SHA conforme a política do time
-      - run: pip install pytest && pytest tests/
-      - run: databricks bundle validate -t staging
-
-  deploy-staging:
-    if: github.event_name == 'push'
-    needs: validate
-    runs-on: ubuntu-latest
-    environment: staging
-    env:
-      DATABRICKS_AUTH_TYPE: github-oidc
-      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: databricks/setup-cli@main
-      - run: databricks bundle deploy -t staging
-
-  deploy-prod:
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    environment: prod                         # aprovação manual via required reviewers
-    env:
-      DATABRICKS_AUTH_TYPE: github-oidc
-      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: databricks/setup-cli@main
-      - run: databricks bundle validate -t prod
-      - run: databricks bundle deploy -t prod
-```
-
-Sem OIDC, use OAuth M2M: `DATABRICKS_CLIENT_SECRET` como *secret* do environment. Nunca use PAT pessoal. No Azure DevOps e no GitLab, a estrutura é a mesma: validate no PR, deploy de staging no merge e deploy de prod com aprovação manual.
-
----
-
-## 5. Anti-racionalizações (o que NÃO tolerar)
+## 4. Anti-racionalizações (o que NÃO tolerar)
 
 | Argumento ("red flag") | Postura da skill |
 |---|---|
@@ -457,7 +227,7 @@ Sem OIDC, use OAuth M2M: `DATABRICKS_CLIENT_SECRET` como *secret* do environment
 
 ---
 
-## 6. Reforço no harness (opcional, recomendado)
+## 5. Reforço no harness (opcional, recomendado)
 
 A regra de execução do topo é uma instrução. Para que o próprio Claude Code peça confirmação ou bloqueie comandos, adicione permissões ao `.claude/settings.json` do projeto:
 
@@ -487,7 +257,7 @@ A regra de execução do topo é uma instrução. Para que o próprio Claude Cod
 
 ---
 
-## 7. Relatório e checklist de prontidão
+## 6. Relatório e checklist de prontidão
 
 Toda sessão termina com:
 

@@ -26,13 +26,18 @@ A auditoria é **baseada em evidência**: todo achado cita arquivo, linha e trec
 
 **Acionar em:**
 - Code reviews e Pull Requests de projetos Databricks.
-- Refatoração de notebooks exploratórios em pipelines de produção.
-- Validação antes de deploy via Databricks Asset Bundles (DABs).
+- Validação antes de commit, PR ou deploy via Databricks Asset Bundles (DABs), inclusive de notebooks recém-refatorados.
 - Pedidos como *"audite meu código"*, *"verifique as boas práticas deste notebook"*, *"este script está pronto para produção?"*.
 
 **Abrangência:** análise estática, conformidade com Unity Catalog, separação de I/O e lógica de negócio, higiene de repositório, uso seguro de computação e prontidão para CI/CD.
 
 **Limites:** esta skill **não** executa deploys nem comandos na nuvem (escopo de CI/CD) e **não** redefine a modelagem conceitual de negócio (escopo de arquitetura de dados).
+
+**Divisão com outras skills:**
+- **`databricks-notebook-refactor`**: refatora e modulariza notebooks *durante o desenvolvimento*. Esta skill é o portão seguinte, antes do commit/PR. Se o pedido for "refatore" ou "modularize", use aquela; se for "audite", "revise" ou "está pronto?", use esta.
+- **`databricks-security-secrets`**: remediação de credenciais encontradas pela SEC-01 a SEC-03.
+- **`databricks-dabs-deploy`**: empacotamento, targets e deploy.
+- **`databricks-data-architecture`**: modelagem e DDL da camada Gold.
 
 ---
 

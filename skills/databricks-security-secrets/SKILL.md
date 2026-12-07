@@ -71,20 +71,7 @@ Execute na ordem. A **contenção vem antes de tudo o que não for detecção**.
    - `.py` e `.sql`, incluindo linhas `# MAGIC` / `-- MAGIC` de notebooks Databricks;
    - `.ipynb`, **inclusive as saídas das células** (`outputs`), onde segredos impressos costumam ficar;
    - `databricks.yml`, `resources/*.yml`, `*.json`, `*.cfg`, `*.ini`, `*.toml` e scripts de CI (`.github/workflows/*.yml`, `azure-pipelines.yml`).
-2. **Padrões:**
-
-   | Origem | Padrão |
-   |---|---|
-   | Databricks PAT | `dapi[0-9a-f]{32}(-\d)?` |
-   | Databricks OAuth secret | `dose[0-9a-f]{32}` |
-   | AWS | `(AKIA\|ASIA)[0-9A-Z]{16}`; `aws_secret_access_key` com valor de 40 chars |
-   | Azure Storage | `AccountKey=[A-Za-z0-9+/=]{80,}`; SAS `[?&]sig=` |
-   | `spark.conf.set` com literal | chaves `fs.azure.account.key.*`, `fs.azure.account.oauth2.client.secret.*`, `fs.s3a.secret.key` |
-   | GitHub / OpenAI / Slack | `gh[pousr]_[A-Za-z0-9]{36,}` · `sk-(proj-)?[A-Za-z0-9_-]{20,}` · `xox[baprs]-[A-Za-z0-9-]{10,}` |
-   | Bearer literal | `Bearer\s+[A-Za-z0-9._-]{20,}` dentro de string (não a palavra "Bearer" sozinha) |
-   | JDBC / connection string | `password=`/`pwd=` com valor na URL; `.option("password", "<literal>")` |
-   | Atribuição genérica | `(?i)(password\|senha\|secret\|token\|api[_-]?key\|client[_-]?secret)\s*[:=]\s*["'][^"']{6,}["']` |
-   | Chave privada | `-----BEGIN (RSA \|EC \|OPENSSH \|)PRIVATE KEY-----` |
+2. **Padrões:** use a lista de regex em [`references/padroes-segredos.md`](references/padroes-segredos.md) (tokens Databricks, AWS, Azure, GitHub, Slack, JWT, chaves privadas, JDBC e `spark.conf.set` com literal). Todo match exige confirmação de contexto (veja os falsos positivos da seção 2).
 
 3. **Histórico Git:** um segredo removido continua no histórico. Com acesso ao repositório, varra o histórico completo:
    ```bash

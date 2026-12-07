@@ -1,6 +1,17 @@
 ---
 name: "coding-agent-setup"
-description: "Escolhe e configura agentes de código (OpenCode, Claude Code, Codex, Copilot, Gemini CLI, Cursor, Pi) no modo pessoal, empresa ou assinatura via gateway, diz o que cada assinatura permite e faz os modos conviverem."
+description: >-
+  Ponto de entrada para escolher e configurar agentes de código (OpenCode,
+  Claude Code, Codex, Copilot, Gemini CLI, Cursor, Pi): decide entre uso
+  pessoal, da empresa (Unity Gateway) ou assinatura via gateway, diz o que cada
+  assinatura permite em cada ferramenta, configura o uso pessoal e faz os modos
+  conviverem na mesma máquina. Use quando o usuário quiser instalar ou escolher
+  um agente de código, perguntar se pode usar a assinatura Claude ou ChatGPT em
+  outra ferramenta, separar conta pessoal e da empresa, ou ainda não souber se
+  deve usar o gateway — por exemplo "qual agente devo usar?", "posso usar meu
+  Claude Pro no OpenCode?", "configure o Codex com minha conta". Use when
+  choosing or setting up coding agents and subscriptions. A configuração do
+  Unity Gateway em si fica na skill databricks-unity-gateway.
 ---
 
 # coding-agent-setup
@@ -56,6 +67,8 @@ Os modos B e C são configurados pela skill **databricks-unity-gateway** (seçõ
 | **Outros** (Cline, Continue, Aider, Goose) | ✅ API keys | ⚠️ genérico, não oficial | — |
 
 ### Restrição crítica: assinatura Claude em harness de terceiros
+
+> Esta é a referência única desta regra no repositório. As skills databricks-unity-gateway e databricks-unity-gateway-admin trazem só o resumo e apontam para cá; ao atualizar, mantenha os resumos coerentes.
 
 Os termos da Anthropic (revisados em fev/2026 e aplicados desde abr/2026) **proíbem usar o login OAuth das assinaturas Claude Free, Pro ou Max em harnesses de terceiros**. Houve contas banidas, e o OpenCode removeu o suporte.
 
